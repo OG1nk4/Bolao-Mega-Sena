@@ -28,9 +28,9 @@ export function bucketKey(nums: number[]): Bucket['key'] {
   return perSix >= 5 ? '5-6' : perSix <= 1 ? '0-1' : (String(perSix) as Bucket['key']);
 }
 
-const money = (cents: number): string => `R$\u00a0${fmt(cents / 100, 2)}`;
+export const money = (cents: number): string => `R$\u00a0${fmt(cents / 100, 2)}`;
 
-function facts(rows: [string, string][]): HTMLElement {
+export function facts(rows: [string, string][]): HTMLElement {
   return h('dl', { class: 'facts' }, ...rows.map(([name, value]) => h('div', {}, h('dt', {}, name), h('dd', {}, value))));
 }
 

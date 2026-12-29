@@ -1,4 +1,6 @@
+import { decodeShare } from '../core/store.ts';
 import type { Draw } from '../core/types.ts';
+import { renderBolao, renderReceipt } from './bolao.ts';
 import { renderData } from './data.ts';
 import { h, ink } from './dom.ts';
 import { renderGame } from './game.ts';
@@ -16,11 +18,6 @@ const gameView: View = (el, draws) =>
     location.hash = 'bolao';
   });
 
-const placeholder =
-  (title: string): View =>
-  (el) =>
-    el.replaceChildren(h('h1', {}, title), h('p', { class: 'message' }, 'Esta parte ainda está sendo feita.'));
-
 const dataView: View = (el, draws) => {
   if (draws) return renderData(el, draws);
   const retry = h('button', { type: 'button', class: 'switch' }, 'Tentar de novo');
@@ -36,11 +33,12 @@ const dataView: View = (el, draws) => {
 const TABS: { id: string; label: string; view: View }[] = [
   { id: 'dados', label: 'Dados', view: dataView },
   { id: 'jogo', label: 'Meu jogo', view: gameView },
-  { id: 'bolao', label: 'Bolão', view: placeholder('Bolão') },
+  { id: 'bolao', label: 'Bolão', view: renderBolao },
 ];
 
 /** Link de leitura (#b=...): redesenhado a cada mudança do link. */
-const sharedView: View = placeholder('Bolão compartilhado');
+const sharedView: View = (el, draws) =>
+  renderReceipt(el, decodeShare(location.hash.slice('#b='.length)), draws);
 
 async function loadDraws(): Promise<Draw[] | null> {
   try {

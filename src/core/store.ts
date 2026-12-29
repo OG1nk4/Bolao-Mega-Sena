@@ -1,15 +1,15 @@
 import { isValidGame, priceCents } from './games.ts';
 import type { Bolao, Person } from './types.ts';
 
-const KEY = 'bolao-mega:boloes';
+export const KEY = 'bolao-mega:boloes';
 const BACKUP_KEY = 'bolao-mega:backup';
 
-const MAX_GAMES = 100;
-const MAX_PEOPLE = 100;
+export const MAX_GAMES = 100;
+export const MAX_PEOPLE = 100;
 /** Sextinas somadas de todos os jogos; acima disso a conferência trava a página. */
 export const MAX_SEXTETS = 500_000;
-const MAX_NAME = 80;
-const MAX_RECEIPT = 200;
+export const MAX_NAME = 80;
+export const MAX_RECEIPT = 200;
 /** Folga sobre o maior link que um bolão dentro dos limites acima gera. */
 const MAX_SHARE = 200_000;
 

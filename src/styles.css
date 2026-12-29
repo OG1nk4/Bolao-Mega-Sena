@@ -615,6 +615,287 @@ td {
   font: 400 0.9375rem / 1.4 var(--numero);
 }
 
+/* ---------- bolão ---------- */
+
+.pool-head {
+  padding-block: 28px 40px;
+}
+
+.pool-head h1 {
+  overflow-wrap: anywhere;
+}
+
+.pool-head h1:focus {
+  outline: 0;
+}
+
+.organizer h3 {
+  font-size: 1.5rem;
+}
+
+.organizer h3 .switch {
+  margin-top: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* fica à vista enquanto a pessoa mexe mais embaixo */
+.status {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--carbono);
+}
+
+.status:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 20px;
+  padding: 10px 0 10px 12px;
+  border-left: 5px solid var(--marca);
+  border-bottom: 1px solid var(--linha);
+  overflow-wrap: anywhere;
+}
+
+.status.bad {
+  border-left-color: var(--carimbo);
+}
+
+.status .switch {
+  margin-top: 0;
+}
+
+.waiting-game {
+  margin-top: 20px;
+  padding: 14px;
+  border: 2px dashed var(--marca);
+}
+
+.waiting-game .action {
+  margin: 12px 20px 0 0;
+}
+
+.numbers {
+  font: 600 1.0625rem / 1.5 var(--numero);
+}
+
+.pools li + li {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--linha);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 28px;
+}
+
+.entries {
+  display: grid;
+  gap: 18px;
+  max-width: 30em;
+}
+
+.entries .action {
+  margin-top: 6px;
+  justify-self: start;
+}
+
+.entry label > span {
+  display: block;
+  line-height: 1.3;
+}
+
+/* campo de formulário impresso: só a linha para escrever */
+input[type='text'] {
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 6px;
+  font: 400 1rem / 1.4 var(--numero);
+  color: var(--papel);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid var(--papel);
+  border-radius: 0;
+}
+
+input[aria-invalid] {
+  border-bottom-color: var(--carimbo);
+}
+
+.field-error:not(:empty) {
+  display: block;
+  margin-top: 6px;
+  padding-left: 8px;
+  border-left: 5px solid var(--carimbo);
+  font-size: 1.0625rem;
+  line-height: 1.25;
+}
+
+.people li {
+  display: grid;
+  grid-template-columns: 5em 1fr auto;
+  gap: 8px 16px;
+  align-items: end;
+  padding-block: 14px;
+  border-bottom: 1px solid var(--linha);
+}
+
+/* o erro ocupa a linha toda, abaixo dos campos */
+.people .entry {
+  display: contents;
+}
+
+.people .entry:first-child label,
+.people .field-error {
+  grid-column: 1 / -1;
+}
+
+.people .field-error {
+  order: 1;
+}
+
+.people .field-error:empty {
+  display: none;
+}
+
+.people .switch {
+  margin-top: 0;
+}
+
+.paid {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.paid input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--marca);
+}
+
+.people .due {
+  grid-column: 1 / 3;
+  align-self: center;
+}
+
+.checked li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0 16px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--linha);
+}
+
+.checked li > span,
+.receipt dd,
+.outcome th[scope='row'] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.checked .numbers {
+  flex: 1 1 11em;
+}
+
+.checked .switch {
+  margin-top: 0;
+}
+
+.checked + .board {
+  max-width: 560px;
+  margin-top: 28px;
+}
+
+.outcome > * + *,
+.share > * + *,
+.share [role='status'] > * {
+  margin-top: 14px;
+}
+
+.outcome .facts {
+  margin-top: 14px;
+}
+
+.waiting {
+  font-weight: 700;
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+
+.share > .action {
+  margin-top: 24px;
+}
+
+.cautions li {
+  padding-block: 8px;
+  border-bottom: 1px solid var(--linha);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- canhoto ---------- */
+
+.receipt {
+  isolation: isolate;
+  max-width: 640px;
+  margin-inline: auto;
+  padding-block: 28px 48px;
+}
+
+/* folha comprida: girar a segunda via alargaria a página */
+.receipt .slip::before {
+  transform: none;
+}
+
+.stub {
+  --linha: rgb(18 20 31 / 0.35);
+  --papel-fraco: rgb(18 20 31 / 0.82);
+  padding-block: 18px;
+}
+
+/* picote entre uma parte e outra */
+.stub + .stub {
+  border-top: 3px dashed var(--carbono);
+}
+
+.stub h1 {
+  font-size: clamp(2.2rem, 8vw, 3.6rem);
+  overflow-wrap: anywhere;
+}
+
+.stub h2 {
+  font-size: 1.8rem;
+  margin-bottom: 6px;
+}
+
+.stub .stamp {
+  float: right;
+  margin: 0 0 10px 14px;
+  transform: rotate(5deg);
+}
+
+.stub .official {
+  margin-top: 12px;
+  font-weight: 700;
+}
+
+.receipt dd {
+  white-space: normal;
+  text-align: right;
+}
+
+.stub thead th {
+  border-bottom-color: var(--carbono);
+}
+
 /* ---------- rodapé ---------- */
 
 footer {
@@ -636,6 +917,21 @@ footer p {
 
   .readout {
     grid-template-columns: 0.6fr 1fr 1.3fr 1.2fr;
+  }
+
+  .people li {
+    grid-template-columns: 1fr 5em auto 7em auto;
+  }
+
+  .people .entry:first-child label,
+  .people .due {
+    grid-column: auto;
+  }
+
+  .people .due {
+    align-self: end;
+    line-height: 44px;
+    text-align: right;
   }
 
   .tally li {
