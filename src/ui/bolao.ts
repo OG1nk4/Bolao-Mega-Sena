@@ -46,6 +46,11 @@ function button(label: string, cls: string, onClick: () => void): HTMLButtonElem
   return el;
 }
 
+/** Tira o foco do campo em edição, para `numberField` gravar enquanto ele ainda está na tela. */
+function blurInput(): void {
+  if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+}
+
 let fieldCount = 0;
 
 type Field = { el: HTMLElement; input: HTMLInputElement; setError: (text: string | null) => void };
@@ -198,6 +203,7 @@ function sumsView(b: Bolao): HTMLElement[] {
     ['Chance de sena', s.unique ? `1\u00a0em\u00a0${fmt(Math.round(TOTAL_COMBINATIONS / s.unique))}` : '—'],
   ];
   const notes: string[] = [];
+  if (b.games.length) notes.push(`Pelo preço atual de ${money(priceCents(6))} por combinação.`);
   if (s.quota && s.quota.surplus > 0) {
     notes.push(`Cota arredondada para cima: se todos pagarem, sobram ${money(s.quota.surplus)}.`);
   }
@@ -576,7 +582,7 @@ function createOrganizer(draws: Draw[] | null): Organizer {
 
     function showLink(): void {
       // garante que um número ainda em edição seja gravado antes
-      if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+      blurInput();
       if (view.querySelector('.editor [aria-invalid]')) {
         return say('Há um campo com erro, que não ficou salvo. Corrija antes de gerar o link.', true);
       }
@@ -675,11 +681,12 @@ function createOrganizer(draws: Draw[] | null): Organizer {
           'div',
           { class: 'words pool-head' },
           button('Voltar para a lista', 'switch', () => {
+            blurInput();
             showList();
             goTop();
           }),
           title,
-          h('p', {}, 'Cada mudança fica salva neste navegador na hora.'),
+          h('p', {}, 'Os textos ficam salvos na hora; cotas e concurso, ao sair do campo.'),
         ),
         section('Aposta', null, h('div', { class: 'entries' }, name.el, contest.el, receipt.el)),
         section('Participantes', '"Pagou" é só uma marcação sua. O site não movimenta dinheiro.', peopleList, addPerson),
@@ -714,6 +721,9 @@ function createOrganizer(draws: Draw[] | null): Organizer {
     reloading = false;
     say(message, true);
   }
+
+  // fechar ou recarregar a aba não tira o foco sozinho
+  addEventListener('pagehide', blurInput);
 
   addEventListener('storage', (e) => {
     if (e.key !== null && e.key !== KEY) return;

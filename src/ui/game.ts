@@ -20,7 +20,7 @@ export function splitsMore(nums: number[]): boolean {
   return lowCount(nums) * 6 >= nums.length * 5;
 }
 
-/** Grupo de `popularity` com a proporção de dezenas até 31 mais parecida com a do jogo. */
+/** Grupo de `popularity`: o de sorteios com proporção de dezenas até 31 próxima da do jogo. */
 export function bucketKey(nums: number[]): Bucket['key'] {
   const perSix = splitsMore(nums)
     ? 5
@@ -63,18 +63,18 @@ function history(nums: number[], draws: Draw[], buckets: Bucket[], known: number
         'p',
         {},
         nums.length > MIN
-          ? `Seu jogo tem ${lowCount(nums)} das ${nums.length} dezenas até 31. Este é o grupo de sorteios com a proporção mais parecida.`
+          ? `Seu jogo tem ${lowCount(nums)} das ${nums.length} dezenas até 31. Este é o grupo de sorteios de proporção próxima.`
           : 'É o grupo de sorteios com a mesma quantidade de dezenas até 31 que o seu jogo.',
       ),
       facts([
         ['Sorteios no grupo', empty ? 'sem dados' : fmt(bucket.draws)],
         ['Ganhadores da quina por R$ 1 milhão apostado', empty ? 'sem dados' : fmt(bucket.quinaPerMillion, 2)],
-        ['Prêmio médio da quina', prize],
+        ['Prêmio médio da quina por concurso', prize],
       ]),
       h(
         'p',
         { class: 'fine' },
-        `Conta só os ${fmt(known)} concursos com arrecadação conhecida, de ${fmt(draws.length)}. Prêmios sem correção pela inflação. Isto mede os sorteios passados, não o seu jogo, e não aumenta a chance de ganhar.`,
+        `Conta só os ${fmt(known)} concursos com arrecadação conhecida, de ${fmt(draws.length)}. Os prêmios não foram corrigidos pela inflação, e o preço da aposta mudou ao longo dos anos. Isto mede os sorteios passados, não o seu jogo, e não aumenta a chance de ganhar.`,
       ),
     ),
     h(
@@ -143,11 +143,11 @@ export function renderGame(el: HTMLElement, draws: Draw[], onAddToBolao: (nums: 
             h(
               'div',
               { class: 'verdict' },
-              h('p', { class: 'stamp' }, 'Vai dividir com mais gente'),
+              h('p', { class: 'stamp' }, 'Tende a dividir com mais gente'),
               h(
                 'p',
                 {},
-                'Quase todas as suas dezenas cabem em uma data, e muita gente joga assim. Isso não muda a chance de ganhar, só com quantas pessoas o prêmio tende a ser dividido.',
+                'Quase todas as suas dezenas cabem em uma data, e é provável que muita gente jogue assim. Isso não muda a chance de ganhar, só com quantas pessoas o prêmio tende a ser dividido.',
               ),
             ),
           ]

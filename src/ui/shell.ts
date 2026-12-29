@@ -42,7 +42,9 @@ const sharedView: View = (el, draws) =>
 
 async function loadDraws(): Promise<Draw[] | null> {
   try {
-    const res = await fetch(`${import.meta.env.BASE_URL}data/draws.json`);
+    const res = await fetch(`${import.meta.env.BASE_URL}data/draws.json`, {
+      signal: AbortSignal.timeout(15000),
+    });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const draws: unknown = await res.json();
     if (!Array.isArray(draws) || draws.length === 0) throw new Error('histórico vazio');

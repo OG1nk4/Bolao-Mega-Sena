@@ -240,14 +240,14 @@ function sharing(draws: Draw[]): HTMLElement {
       label: BUCKET_LABEL[b.key],
       strokes: Math.round(b.quinaPerMillion * 10),
       value: rate(b),
-      note: b.draws === 0 ? undefined : `prêmio médio ${prize(b)}`,
+      note: b.draws === 0 ? undefined : `prêmio médio por concurso ${prize(b)}`,
       strong: b === many,
     })),
     'Ganhadores da quina por R$ 1 milhão apostado. Cada risco vale 0,1.',
   );
   const asTable = table(
     'Quina conforme as dezenas até 31 sorteadas',
-    ['Dezenas até 31', 'Sorteios', 'Ganhadores por R$ 1 mi', 'Prêmio médio'],
+    ['Dezenas até 31', 'Sorteios', 'Ganhadores por R$ 1 mi', 'Prêmio médio por concurso'],
     buckets.map((b) => [b.key.replace('-', ' ou '), fmt(b.draws), rate(b), prize(b)]),
   );
   const figure = switchable(chart, asTable, 'divisão do prêmio');
@@ -429,9 +429,9 @@ export function renderData(el: HTMLElement, draws: Draw[]): void {
     h(
       'p',
       { class: 'source' },
-      'Fonte: resultados oficiais das Loterias Caixa, concursos ',
+      'Fonte: resultados das Loterias Caixa, concursos ',
       h('span', { class: 'mono' }, `${draws[0].n} a ${last.n}`),
-      '. Parte do histórico veio da loteriascaixa-api, uma cópia pública não oficial.',
+      ', obtidos quase todos pela loteriascaixa-api, uma cópia pública não oficial dos dados da Caixa. Uma amostra de 5 concursos foi conferida com a Caixa.',
     ),
   );
 }

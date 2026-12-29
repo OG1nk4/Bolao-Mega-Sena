@@ -21,10 +21,12 @@ npm run preview   # serve o que está em dist/
 
 ## Fonte dos dados
 
-`public/data/draws.json` guarda um concurso por linha, com valores em centavos. A fonte é a
-API das Loterias Caixa. Como reserva, o script usa a
+`public/data/draws.json` guarda um concurso por linha, com valores em centavos. Os resultados
+foram obtidos quase todos pela
 [loteriascaixa-api](https://loteriascaixa-api.herokuapp.com/api/megasena), uma cópia pública
-não oficial; parte do histórico veio dela. Para atualizar à mão:
+não oficial dos dados da Caixa; uma amostra de 5 concursos foi conferida com a Caixa. O script
+de atualização tenta primeiro a API das Loterias Caixa e usa a loteriascaixa-api como reserva.
+Para atualizar à mão:
 
 ```
 node scripts/update-draws.ts
