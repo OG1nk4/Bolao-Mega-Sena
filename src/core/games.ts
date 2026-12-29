@@ -1,6 +1,9 @@
 /** Preço da aposta simples (6 dezenas), em centavos. */
 const SINGLE_BET_CENTS = 600;
 
+/** Sextinas possíveis entre 60 dezenas. */
+export const TOTAL_COMBINATIONS = 50063860;
+
 /** Jogo válido: de 6 a 20 dezenas diferentes, inteiras, de 1 a 60. */
 export function isValidGame(nums: number[]): boolean {
   return (

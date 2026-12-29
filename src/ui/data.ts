@@ -10,7 +10,7 @@ const times = (n: number): string => (n === 1 ? '1 vez' : `${fmt(n)} vezes`);
 const contests = (n: number): string => (n === 1 ? '1 concurso' : `${fmt(n)} concursos`);
 const lastSeen = (n: number): string => (n === 0 ? 'saiu no último' : `${contests(n)} sem sair`);
 const signed = (n: number): string => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : '0');
-const reais = (cents: number): string => `R$\u00a0${fmt(cents / 100)}`;
+export const reais = (cents: number): string => `R$\u00a0${fmt(cents / 100)}`;
 const percent = (part: number, whole: number): string => `${fmt((part / whole) * 100, 1)}%`;
 /** "A 10" ou "A 10 e a 53" */
 const dezenas = (ns: number[]): string => `A ${ns.map(twoDigits).join(' e a ')}`;
@@ -210,7 +210,7 @@ function delayChart(since: number[]): HTMLElement {
   );
 }
 
-const BUCKET_LABEL: Record<Bucket['key'], string> = {
+export const BUCKET_LABEL: Record<Bucket['key'], string> = {
   '0-1': '0 ou 1 até 31',
   '2': '2 até 31',
   '3': '3 até 31',

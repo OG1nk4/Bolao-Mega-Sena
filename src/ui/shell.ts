@@ -1,10 +1,20 @@
 import type { Draw } from '../core/types.ts';
 import { renderData } from './data.ts';
 import { h, ink } from './dom.ts';
+import { renderGame } from './game.ts';
 import { strokePath } from './volante.ts';
 
 /** `draws` é null quando o histórico não carregou: a tela decide o que ainda dá para fazer sem ele. */
-export type View = (el: HTMLElement, draws: Draw[] | null) => void;
+export type View = (el: HTMLElement, draws: Draw[] | null, pending?: number[]) => void;
+
+/** Jogo levado de "Meu jogo", à espera da aba Bolão. */
+let pending: number[] | undefined;
+
+const gameView: View = (el, draws) =>
+  renderGame(el, draws ?? [], (nums) => {
+    pending = nums;
+    location.hash = 'bolao';
+  });
 
 const placeholder =
   (title: string): View =>
@@ -25,7 +35,7 @@ const dataView: View = (el, draws) => {
 /** Cada aba é desenhada na primeira visita e depois só escondida, para não perder o que a pessoa preencheu. */
 const TABS: { id: string; label: string; view: View }[] = [
   { id: 'dados', label: 'Dados', view: dataView },
-  { id: 'jogo', label: 'Meu jogo', view: placeholder('Meu jogo') },
+  { id: 'jogo', label: 'Meu jogo', view: gameView },
   { id: 'bolao', label: 'Bolão', view: placeholder('Bolão') },
 ];
 
@@ -82,12 +92,15 @@ export async function startApp(): Promise<void> {
     const id = shared ? 'b' : tab.id;
 
     let panel = panels.get(id);
-    if (!panel || shared) {
+    // um jogo novo redesenha o Bolão, que o recebe em `pending`
+    const incoming = id === 'bolao' ? pending : undefined;
+    if (!panel || shared || incoming) {
       panel?.remove();
       panel = h('div', { class: `panel panel-${id}` });
       panels.set(id, panel);
       main.append(panel);
-      (shared ? sharedView : tab.view)(panel, draws);
+      (shared ? sharedView : tab.view)(panel, draws, incoming);
+      if (incoming) pending = undefined;
     }
     for (const [key, el] of panels) el.hidden = key !== id;
     TABS.forEach((t, i) => {
