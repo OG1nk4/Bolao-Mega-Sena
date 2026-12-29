@@ -101,6 +101,14 @@ export function fromFallback(raw: unknown): Draw {
 
 const isCount = (v: number): boolean => Number.isSafeInteger(v) && v >= 0;
 
+/**
+ * Rateio já apurado. Logo depois do sorteio a fonte pode mostrar as faixas zeradas
+ * ou com ganhadores sem valor; a quadra sempre tem ganhadores.
+ */
+function isApportioned(d: Draw): boolean {
+  return d.t4.winners > 0 && [d.t6, d.t5, d.t4].every((t) => t.winners === 0 || t.prize > 0);
+}
+
 /** Lista de erros; [] = ok. Espera os concursos em ordem, do 1 em diante. */
 export function validate(draws: Draw[]): string[] {
   if (draws.length === 0) return ['nenhum concurso'];
@@ -121,6 +129,7 @@ export function validate(draws: Draw[]): string[] {
     if (![d.t6, d.t5, d.t4].every((t) => isCount(t.winners) && isCount(t.prize))) {
       errors.push(`${at}: rateio inválido`);
     }
+    if (!isApportioned(d)) errors.push(`${at}: rateio ainda não apurado`);
     if (d.revenue !== null && !(isCount(d.revenue) && d.revenue > 0)) {
       errors.push(`${at}: arrecadação inválida`);
     }
@@ -144,18 +153,30 @@ async function attempt<T>(what: string, task: () => Promise<T>): Promise<T | nul
 
 /**
  * Junta o histórico atual com o que há de novo. O que já está gravado não é reescrito,
- * exceto o último concurso gravado (o rateio pode ter chegado depois) quando há resposta.
+ * exceto o último concurso gravado (o rateio pode ter sido corrigido depois) quando há resposta.
+ * Um concurso novo ainda sem rateio fica para a próxima execução.
  */
 export async function update(current: Draw[], get: Fetcher): Promise<Draw[]> {
   const byN = new Map(current.map((d) => [d.n, d]));
   const last = current.reduce((max, d) => Math.max(max, d.n), 0);
   const latest = await attempt('Caixa', async () => fromCaixa(await get(CAIXA)));
 
+  /** Não troca rateio apurado por pendente, nem perde uma arrecadação já conhecida. */
+  const put = (d: Draw): void => {
+    const old = byN.get(d.n);
+    if (old && isApportioned(old) && !isApportioned(d)) return;
+    byN.set(d.n, d.revenue === null && old ? { ...d, revenue: old.revenue } : d);
+  };
+  /** Concursos com rateio apurado vindos da Caixa nesta execução: a reserva não os troca. */
+  const confirmed = new Set<number>();
+  if (latest && isApportioned(latest)) confirmed.add(latest.n);
+
   const fromCaixaByNumber = async (from: number, to: number): Promise<void> => {
     for (let n = from; n <= to; n++) {
       const d = fromCaixa(await get(`${CAIXA}/${n}`));
       if (d.n !== n) throw new Error(`pedido o concurso ${n}, veio o ${d.n}`);
-      byN.set(n, d);
+      put(d);
+      if (isApportioned(d)) confirmed.add(n);
     }
   };
 
@@ -174,7 +195,11 @@ export async function update(current: Draw[], get: Fetcher): Promise<Draw[]> {
     );
     if (!full && !latest) throw new Error('nenhuma fonte respondeu');
     for (const d of full ?? []) {
-      if (d.n >= last) byN.set(d.n, d);
+      if (d.n >= last && !confirmed.has(d.n)) put(d);
+    }
+    // o último gravado ainda não foi relido na Caixa: tenta de novo, mesmo com a reserva à frente
+    if (latest && last > 0 && latest.n > last && !confirmed.has(last)) {
+      await attempt('Caixa', () => fromCaixaByNumber(last, last));
     }
     const listed = (full ?? []).reduce((max, d) => Math.max(max, d.n), last);
     // lista um pouco atrasada: busca na Caixa o que falta
@@ -186,9 +211,14 @@ export async function update(current: Draw[], get: Fetcher): Promise<Draw[]> {
     }
   }
 
-  if (latest && latest.n >= last) byN.set(latest.n, latest);
+  if (latest && latest.n >= last) put(latest);
 
   const draws = [...byN.values()].sort((a, b) => a.n - b.n);
+  // só descarta concurso novo; um gravado sem rateio faz a validação falhar e nada é escrito
+  for (let d = draws.at(-1); d && d.n > last && !isApportioned(d); d = draws.at(-1)) {
+    console.warn(`concurso ${d.n}: rateio ainda não apurado, fica para a próxima`);
+    draws.pop();
+  }
   const errors = validate(draws);
   if (draws.length < current.length) errors.push('menos concursos que o arquivo atual');
   if (errors.length > 0) throw new Error(errors.slice(0, 10).join('; '));

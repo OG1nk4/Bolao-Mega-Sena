@@ -89,6 +89,8 @@ describe('validate', () => {
     ['dezena 61', [draw(1, { nums: [4, 5, 30, 33, 41, 61] })]],
     ['cinco dezenas', [draw(1, { nums: [4, 5, 30, 33, 41] })]],
     ['prêmio quebrado', [draw(1, { t4: { winners: 1, prize: 0.5 } })]],
+    ['ganhadores sem prêmio', [draw(1, { t5: { winners: 17, prize: 0 } })]],
+    ['quadra sem ganhadores', [draw(1, { t4: { winners: 0, prize: 0 } })]],
   ])('acusa %s', (_name, draws) => {
     expect(validate(draws)).not.toEqual([]);
   });
@@ -159,6 +161,109 @@ describe('update', () => {
   it('falha quando o resultado não passa na validação', async () => {
     const { get } = source({ latest: 100, list: 40 });
     await expect(update([], get)).rejects.toThrow(/faltando/);
+  });
+});
+
+describe('rateio pendente e releitura do último', () => {
+  const zeros = [1, 2, 3].map((faixa) => ({ faixa, numeroDeGanhadores: 0, valorPremio: 0 }));
+  const noPrize = rateio.map((r) => ({ ...r, valorPremio: 0 }));
+  const changed = rateio.map((r) => (r.faixa === 3 ? { ...r, valorPremio: 400 } : r));
+  const numbers = (draws: Draw[]) => draws.map((d) => d.n);
+
+  type Over = Record<string, unknown>;
+  /** caixaN: resposta por concurso; 'falha' derruba a chamada. list: null = reserva fora do ar. */
+  function source(opts: {
+    latest: number | null;
+    caixaN?: Record<number, Over | 'falha'>;
+    list?: Over[] | null;
+  }) {
+    const calls: string[] = [];
+    const get = async (url: string): Promise<unknown> => {
+      calls.push(url);
+      if (!url.includes('caixa.gov.br')) {
+        if (!opts.list) throw new Error('HTTP 503');
+        return opts.list;
+      }
+      if (opts.latest === null) throw new Error('HTTP 403');
+      const n = Number(url.match(/megasena\/(\d+)$/)?.[1] ?? opts.latest);
+      const over = opts.caixaN?.[n] ?? {};
+      if (over === 'falha') throw new Error('HTTP 500');
+      return caixa({ numero: n, ...over });
+    };
+    return { calls, get };
+  }
+
+  const listed = (last: number, over: Record<number, Over> = {}) =>
+    Array.from({ length: last }, (_, i) => fallback({ concurso: i + 1, ...over[i + 1] }));
+  const pending = (list: typeof zeros) =>
+    list.map((r) => ({ faixa: r.faixa, ganhadores: r.numeroDeGanhadores, valorPremio: 0 }));
+  const stale = draw(2, { t4: { winners: 0, prize: 0 } });
+
+  it.each([
+    ['tudo zerado', zeros],
+    ['ganhadores sem prêmio', noPrize],
+  ])('não grava o concurso mais novo com %s', async (_name, listaRateioPremio) => {
+    const { get } = source({ latest: 4, caixaN: { 4: { listaRateioPremio } } });
+    expect(numbers(await update([draw(1), draw(2)], get))).toEqual([1, 2, 3]);
+  });
+
+  it('descarta o mais novo sem rateio vindo da reserva', async () => {
+    const { get } = source({ latest: null, list: listed(3, { 3: { premiacoes: pending(zeros) } }) });
+    expect(numbers(await update([draw(1)], get))).toEqual([1, 2]);
+  });
+
+  it('atualiza o último gravado quando o prêmio muda', async () => {
+    const { get } = source({ latest: 3, caixaN: { 2: { listaRateioPremio: changed } } });
+    expect((await update([draw(1), draw(2)], get))[1].t4.prize).toBe(40000);
+  });
+
+  it('pede de novo o último se a releitura falhou e a reserva caiu', async () => {
+    let failures = 1;
+    const base = source({ latest: 3, caixaN: { 2: { listaRateioPremio: changed } } });
+    const get = async (url: string) => {
+      if (url.endsWith('/2') && failures-- > 0) throw new Error('HTTP 500');
+      return base.get(url);
+    };
+    const draws = await update([draw(1), stale], get);
+    expect(numbers(draws)).toEqual([1, 2, 3]);
+    expect(draws[1].t4.prize).toBe(40000);
+  });
+
+  it('relê o último na Caixa mesmo quando a reserva já está à frente', async () => {
+    let failures = 1;
+    const base = source({ latest: 4, list: listed(3), caixaN: { 2: { listaRateioPremio: changed } } });
+    const get = async (url: string) => {
+      if (url.endsWith('/2') && failures-- > 0) throw new Error('HTTP 500');
+      return base.get(url);
+    };
+    expect((await update([draw(1), draw(2)], get))[1].t4.prize).toBe(40000);
+  });
+
+  it('não acrescenta depois de um último sem rateio que não foi relido', async () => {
+    const { get } = source({ latest: 3, caixaN: { 2: 'falha' } });
+    await expect(update([draw(1), stale], get)).rejects.toThrow();
+  });
+
+  it('a reserva atrasada não apaga o rateio já gravado', async () => {
+    const list = listed(2, { 2: { premiacoes: pending(zeros) } });
+    const { get } = source({ latest: null, list });
+    expect(await update([draw(1), draw(2)], get)).toEqual([draw(1), draw(2)]);
+  });
+
+  it('a Caixa sem rateio não apaga o que já está gravado', async () => {
+    const { get } = source({ latest: 2, caixaN: { 2: { listaRateioPremio: zeros } } });
+    expect(await update([draw(1), draw(2)], get)).toEqual([draw(1), draw(2)]);
+  });
+
+  it('a reserva não sobrescreve o que a Caixa acabou de confirmar', async () => {
+    const { get } = source({ latest: 4, caixaN: { 2: { listaRateioPremio: changed }, 3: 'falha' }, list: listed(4) });
+    expect((await update([draw(1), draw(2)], get))[1].t4.prize).toBe(40000);
+  });
+
+  it('mantém a arrecadação conhecida quando a releitura não traz', async () => {
+    const old = draw(2, { revenue: 500 });
+    const { get } = source({ latest: 2, caixaN: { 2: { valorArrecadado: undefined } } });
+    expect((await update([draw(1), old], get))[1].revenue).toBe(500);
   });
 });
 
