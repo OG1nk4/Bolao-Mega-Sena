@@ -1,6 +1,7 @@
 import { TOTAL_COMBINATIONS, priceCents } from '../core/games.ts';
 import { lowCount, pastHits, popularity } from '../core/stats.ts';
 import type { Bucket } from '../core/stats.ts';
+import { STYLES, surprise } from '../core/surprise.ts';
 import type { Draw } from '../core/types.ts';
 import { BUCKET_LABEL, reais } from './data.ts';
 import { fmt, h, twoDigits } from './dom.ts';
@@ -104,6 +105,9 @@ export function renderGame(el: HTMLElement, draws: Draw[], onAddToBolao: (nums: 
   const clear = h('button', { type: 'button', class: 'switch' }, 'Limpar');
   const result = h('div', { class: 'result' });
   const add = h('button', { type: 'button', class: 'action' }, 'Levar para o bolão');
+  const lucky = h('button', { type: 'button', class: 'action lucky' }, 'Surpresinha');
+  const told = h('div', { class: 'told', role: 'status' });
+  let turn = 0;
 
   const sorted = (): number[] => [...selected].sort((a, b) => a - b);
 
@@ -158,6 +162,7 @@ export function renderGame(el: HTMLElement, draws: Draw[], onAddToBolao: (nums: 
 
   function toggle(n: number): void {
     notice.textContent = '';
+    told.replaceChildren();
     if (selected.has(n)) selected.delete(n);
     else if (selected.size < MAX) selected.add(n);
     else {
@@ -170,8 +175,22 @@ export function renderGame(el: HTMLElement, draws: Draw[], onAddToBolao: (nums: 
   clear.addEventListener('click', () => {
     selected.clear();
     notice.textContent = '';
+    told.replaceChildren();
     update();
     grid.querySelector<HTMLElement>('[tabindex="0"]')?.focus({ preventScroll: true });
+  });
+  // cada toque usa o jeito seguinte e mantém a quantidade de dezenas já marcada
+  lucky.addEventListener('click', () => {
+    const style = STYLES[turn++ % STYLES.length];
+    const nums = surprise(draws, style.key, Math.max(MIN, selected.size));
+    selected.clear();
+    for (const n of nums) selected.add(n);
+    notice.textContent = '';
+    told.replaceChildren(
+      h('p', {}, h('strong', {}, style.name), `: ${nums.map(twoDigits).join(' ')}`),
+      h('p', { class: 'fine' }, `${style.why} A chance de sena é a mesma de qualquer outro jogo.`),
+    );
+    update();
   });
   add.addEventListener('click', () => onAddToBolao(sorted()));
 
@@ -188,6 +207,9 @@ export function renderGame(el: HTMLElement, draws: Draw[], onAddToBolao: (nums: 
       h(
         'div',
         { class: 'board' },
+        // sem histórico não há dados para montar o jogo
+        draws.length ? lucky : null,
+        draws.length ? told : null,
         h('div', { class: 'slip' }, h('p', { class: 'slip-head' }, h('span', {}, 'Seu volante'), count), grid, notice, readout),
         clear,
       ),

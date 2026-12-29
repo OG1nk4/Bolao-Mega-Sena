@@ -1025,3 +1025,18 @@ footer p {
   grid-area: 1 / 1;
   min-width: 0;
 }
+
+/* ---------- surpresinha ---------- */
+
+.action.lucky {
+  margin: 0 0 14px;
+}
+
+.told:not(:empty) {
+  margin-bottom: 20px;
+}
+
+.told p {
+  margin-top: 0;
+  margin-bottom: 6px;
+}
