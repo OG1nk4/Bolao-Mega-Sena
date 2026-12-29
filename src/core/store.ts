@@ -1,4 +1,4 @@
-import { isValidGame } from './games.ts';
+import { isValidGame, priceCents } from './games.ts';
 import type { Bolao, Person } from './types.ts';
 
 const KEY = 'bolao-mega:boloes';
@@ -6,6 +6,8 @@ const BACKUP_KEY = 'bolao-mega:backup';
 
 const MAX_GAMES = 100;
 const MAX_PEOPLE = 100;
+/** Sextinas somadas de todos os jogos; acima disso a conferência trava a página. */
+export const MAX_SEXTETS = 500_000;
 const MAX_NAME = 80;
 const MAX_RECEIPT = 200;
 /** Folga sobre o maior link que um bolão dentro dos limites acima gera. */
@@ -54,6 +56,8 @@ export function parseBolao(raw: unknown): Bolao | null {
   const people = parseList(raw.people, MAX_PEOPLE, parsePerson);
   const games = parseList(raw.games, MAX_GAMES, parseGame);
   if (!people || !games) return null;
+  const sextets = games.reduce((sum, g) => sum + priceCents(g.length) / priceCents(6), 0);
+  if (sextets > MAX_SEXTETS) return null;
   if (!Number.isSafeInteger(people.reduce((sum, p) => sum + p.quotas, 0))) return null;
 
   return { id, name, contest, people, games, receipt };
@@ -75,9 +79,18 @@ function readStored(text: string): { list: Bolao[]; corrupt: boolean } {
   return { list, corrupt: list.length !== raw.length };
 }
 
+/** A reserva é uma lista dos textos rejeitados; um valor fora desse formato entra como item. */
+function readBackups(text: string | null): string[] {
+  if (text === null) return [];
+  const raw = parseJson(text);
+  return Array.isArray(raw) && raw.every((t) => typeof t === 'string') ? raw : [text];
+}
+
+/** Acrescenta à reserva sem apagar o que já está lá; false se não der para guardar. */
 function backup(s: Storage, text: string): boolean {
   try {
-    s.setItem(BACKUP_KEY, text);
+    const saved = readBackups(s.getItem(BACKUP_KEY));
+    if (!saved.includes(text)) s.setItem(BACKUP_KEY, JSON.stringify([...saved, text]));
     return true;
   } catch {
     return false;
@@ -97,12 +110,17 @@ export function loadAll(s: Storage): Bolao[] {
   return list;
 }
 
-/** false se o navegador recusar; um valor corrompido só é trocado depois de ir para a reserva. */
+/**
+ * false, sem gravar, se algum bolão não passar em parseBolao ou o navegador recusar.
+ * Um valor corrompido só é trocado depois de ir para a reserva.
+ */
 export function saveAll(s: Storage, list: Bolao[]): boolean {
+  const valid = parseList(list, Number.MAX_SAFE_INTEGER, parseBolao);
+  if (!valid) return false;
   try {
     const old = s.getItem(KEY);
     if (old !== null && readStored(old).corrupt && !backup(s, old)) return false;
-    s.setItem(KEY, JSON.stringify(list));
+    s.setItem(KEY, JSON.stringify(valid));
     return true;
   } catch {
     return false;
@@ -113,9 +131,11 @@ export function exportJson(list: Bolao[]): string {
   return JSON.stringify(list, null, 2);
 }
 
-/** null = arquivo inválido; um item ruim recusa o arquivo inteiro. */
+/** null = arquivo inválido; um item ruim ou um id repetido recusa o arquivo inteiro. */
 export function importJson(text: string): Bolao[] | null {
-  return parseList(parseJson(text), Number.MAX_SAFE_INTEGER, parseBolao);
+  const list = parseList(parseJson(text), Number.MAX_SAFE_INTEGER, parseBolao);
+  if (!list || new Set(list.map((b) => b.id)).size !== list.length) return null;
+  return list;
 }
 
 /** base64url (sem preenchimento) do JSON em UTF-8. */

@@ -5,6 +5,7 @@ import {
   exportJson,
   importJson,
   loadAll,
+  MAX_SEXTETS,
   parseBolao,
   saveAll,
 } from '../src/core/store.ts';
@@ -51,6 +52,11 @@ const base64url = (text: string): string => Buffer.from(text, 'utf8').toString('
 const person = { name: 'Ana', quotas: 1, paid: false };
 const game = [1, 2, 3, 4, 5, 6];
 
+const gameOf = (size: number): number[] => Array.from({ length: size }, (_, i) => i + 1);
+/** 24 jogos que somam exatamente 500.000 sextinas. */
+const fullBudget = [...Array(12).fill(20), 19, 15, 13, 12, 9, 7, 7, 6, 6, 6, 6, 6].map(gameOf);
+const backups = (s: Storage): unknown => JSON.parse(s.getItem(BACKUP) ?? 'null');
+
 describe('parseBolao', () => {
   it('aceita um bolão válido, também sem participantes e sem jogos', () => {
     expect(parseBolao(bolao())).toEqual(bolao());
@@ -73,6 +79,12 @@ describe('parseBolao', () => {
       games: Array.from({ length: 100 }, () => game),
     });
     expect(parseBolao(b)).toEqual(b);
+  });
+
+  it('aceita até MAX_SEXTETS sextinas no total e recusa uma a mais', () => {
+    expect(MAX_SEXTETS).toBe(500_000);
+    expect(parseBolao(bolao({ games: fullBudget }))).not.toBeNull();
+    expect(parseBolao(bolao({ games: [...fullBudget, game] }))).toBeNull();
   });
 
   it.each<[string, unknown]>([
@@ -111,6 +123,7 @@ describe('parseBolao', () => {
     ['jogo curto', { games: [[1, 2, 3, 4, 5]] }],
     ['jogo com dezena 99', { games: [[1, 2, 3, 4, 5, 99]] }],
     ['jogo com buraco', { games: [[1, 2, 3, , 4, 5, 6]] }],
+    ['sextinas demais', { games: Array.from({ length: 13 }, () => gameOf(20)) }],
     ['jogos demais', { games: Array.from({ length: 101 }, () => game) }],
   ])('recusa %s', (_, over) => {
     expect(parseBolao({ ...bolao(), ...over })).toBeNull();
@@ -134,7 +147,9 @@ describe('link de leitura', () => {
       name: wide.repeat(80),
       receipt: wide.repeat(200),
       people: Array.from({ length: 100 }, () => ({ ...person, name: wide.repeat(80) })),
-      games: Array.from({ length: 100 }, () => Array.from({ length: 20 }, (_, i) => i + 41)),
+      games: Array.from({ length: 100 }, (_, g) =>
+        Array.from({ length: g < 12 ? 20 : 6 }, (_, i) => i + 41),
+      ),
     });
     expect(decodeShare(encodeShare(b))).toEqual(b);
   });
@@ -178,6 +193,12 @@ describe('cópia em arquivo', () => {
   );
 });
 
+describe('ids repetidos', () => {
+  it('recusa o arquivo com dois bolões de mesmo id', () => {
+    expect(importJson(exportJson([bolao(), bolao({ name: 'Outro' })]))).toBeNull();
+  });
+});
+
 describe('armazenamento', () => {
   it('guarda e lê na chave principal, sem criar reserva', () => {
     const s = new FakeStorage();
@@ -193,9 +214,10 @@ describe('armazenamento', () => {
     s.setItem(KEY, raw);
     expect(loadAll(s)).toEqual([]);
     expect(s.getItem(KEY)).toBe(raw);
-    expect(s.getItem(BACKUP)).toBe(raw);
+    expect(backups(s)).toEqual([raw]);
+    expect(loadAll(s)).toEqual([]);
     expect(saveAll(s, [bolao()])).toBe(true);
-    expect(s.getItem(BACKUP)).toBe(raw);
+    expect(backups(s)).toEqual([raw]);
   });
 
   it('mantém os bolões bons e guarda o original quando só um está estragado', () => {
@@ -203,14 +225,14 @@ describe('armazenamento', () => {
     const raw = JSON.stringify([bolao(), { id: 'b' }]);
     s.setItem(KEY, raw);
     expect(loadAll(s)).toEqual([bolao()]);
-    expect(s.getItem(BACKUP)).toBe(raw);
+    expect(backups(s)).toEqual([raw]);
   });
 
   it('copia o valor corrompido antes de gravar, mesmo sem leitura antes', () => {
     const s = new FakeStorage();
     s.setItem(KEY, '{{');
     expect(saveAll(s, [bolao()])).toBe(true);
-    expect(s.getItem(BACKUP)).toBe('{{');
+    expect(backups(s)).toEqual(['{{']);
   });
 
   it('não sobrescreve o valor corrompido se a reserva falhar', () => {
@@ -223,6 +245,38 @@ describe('armazenamento', () => {
     expect(loadAll(s)).toEqual([]);
     expect(saveAll(s, [bolao()])).toBe(false);
     expect(s.getItem(KEY)).toBe('{{');
+  });
+
+  it('guarda na reserva os dois valores de corrupções seguidas', () => {
+    const s = new FakeStorage();
+    s.setItem(KEY, '{{');
+    loadAll(s);
+    expect(saveAll(s, [bolao()])).toBe(true);
+    s.setItem(KEY, '}}');
+    loadAll(s);
+    expect(saveAll(s, [bolao()])).toBe(true);
+    expect(backups(s)).toEqual(['{{', '}}']);
+  });
+
+  it('preserva uma reserva antiga que não é uma lista', () => {
+    const s = new FakeStorage();
+    s.setItem(BACKUP, '{{');
+    s.setItem(KEY, '}}');
+    loadAll(s);
+    expect(backups(s)).toEqual(['{{', '}}']);
+  });
+
+  it.each<[string, Bolao]>([
+    ['nome longo', bolao({ name: 'n'.repeat(81) })],
+    ['concurso 0', bolao({ contest: 0 })],
+    ['sextinas demais', bolao({ games: [...fullBudget, game] })],
+  ])('não grava lista com bolão de %s', (_, bad) => {
+    const s = new FakeStorage();
+    saveAll(s, [bolao()]);
+    const before = s.getItem(KEY);
+    expect(saveAll(s, [bolao(), bad])).toBe(false);
+    expect(s.getItem(KEY)).toBe(before);
+    expect(s.getItem(BACKUP)).toBeNull();
   });
 
   it('informa quando o navegador recusa gravar', () => {
