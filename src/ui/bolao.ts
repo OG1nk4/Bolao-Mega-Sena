@@ -70,6 +70,33 @@ function field(
   return { el: h('div', { class: 'entry' }, h('label', {}, h('span', {}, label), input), error), input, setError };
 }
 
+/**
+ * Campo de número: digitar só valida; grava ao sair do campo ou com Enter, para "10" virar "5" sem passar por "1".
+ * Valor inválido não é gravado e o campo continua marcado com erro.
+ */
+function numberField(
+  label: string,
+  attrs: Record<string, string>,
+  max: number,
+  stored: () => number,
+  explain: () => string,
+  save: (n: number) => string | null,
+): Field {
+  const f = field(label, String(stored()), { inputmode: 'numeric', ...attrs }, (text) =>
+    parseCount(text, max) ? null : explain(),
+  );
+  const commit = (): void => {
+    // a tela pode ter sido redesenhada com o campo ainda em foco
+    if (!f.input.isConnected) return;
+    const n = parseCount(f.input.value, max);
+    f.setError(n === null ? explain() : n === stored() ? null : save(n));
+  };
+  f.input.addEventListener('change', commit);
+  // change não dispara se o texto voltar ao de uma tentativa que falhou
+  f.input.addEventListener('blur', commit);
+  return f;
+}
+
 const contestError = `Escreva só o número do concurso, de 1 a ${fmt(MAX_CONTEST)}.`;
 const quotasError = `Escreva um número inteiro, de 1 a ${fmt(MAX_QUOTAS)}.`;
 
@@ -357,7 +384,8 @@ function createOrganizer(draws: Draw[] | null): Organizer {
       const change = changeBolao(storage(), b, fn, list);
       if (change.ok) {
         b = change.bolao;
-        say('');
+        // só limpa erro: um "Desfazer" à vista não pode sumir quando o clique nele tira o foco de um campo
+        if (status.classList.contains('bad')) say('');
         refresh();
         return null;
       }
@@ -369,7 +397,22 @@ function createOrganizer(draws: Draw[] | null): Organizer {
     const title = heading(titleOf(b));
     const accounts = h('div', {});
     const outcome = h('div', { class: 'outcome' });
-    const share = h('div', { class: 'share' });
+    const cautions = h('div', {});
+    const linkBox = h('div', { role: 'status' });
+    // o botão nunca é recriado: sair de um campo grava no meio do clique, e o clique se perderia
+    const makeLink = button('Gerar link', 'action', () => showLink());
+    const share = h(
+      'div',
+      { class: 'share' },
+      h(
+        'p',
+        { class: 'warning' },
+        'Quem tiver o link vê os nomes, as cotas, quem pagou, os jogos e o comprovante. Não dá para cancelar um link já enviado.',
+      ),
+      cautions,
+      makeLink,
+      linkBox,
+    );
 
     /* participantes */
     type Row = { el: HTMLElement; name: Field; due: HTMLElement; update: () => void };
@@ -377,14 +420,20 @@ function createOrganizer(draws: Draw[] | null): Organizer {
     const peopleList = h('ul', { class: 'people' });
 
     const makeRow = (person: Person): Row => {
-      const at = (): number => rows.indexOf(row);
+      let row: Row | undefined;
+      const at = (): number => (row ? rows.indexOf(row) : -1);
       const name = field('Nome', person.name, { maxlength: String(MAX_NAME) }, (text) =>
         edit((x) => void (x.people[at()].name = text), 'people'),
       );
-      const quotas = field('Cotas', String(person.quotas), { inputmode: 'numeric', maxlength: '4' }, (text) => {
-        const n = parseCount(text, MAX_QUOTAS);
-        return n ? edit((x) => void (x.people[at()].quotas = n), 'people') : `${quotasError} Continua valendo ${b.people[at()].quotas}.`;
-      });
+      const quotas = numberField(
+        'Cotas',
+        { maxlength: '4' },
+        MAX_QUOTAS,
+        // antes de a linha entrar na lista, vale a própria pessoa
+        () => (b.people[at()] ?? person).quotas,
+        () => `${quotasError} Continua valendo ${b.people[at()].quotas}.`,
+        (n) => edit((x) => void (x.people[at()].quotas = n), 'people'),
+      );
       const paid = h('input', { type: 'checkbox' });
       paid.checked = person.paid;
       paid.addEventListener('change', () => {
@@ -396,22 +445,22 @@ function createOrganizer(draws: Draw[] | null): Organizer {
         const gone = b.people[i];
         if (edit((x) => void x.people.splice(i, 1), 'people')) return;
         rows.splice(i, 1);
-        row.el.remove();
+        made.el.remove();
         refresh();
         const undo = button('Desfazer', 'switch', () => {
           const problem = personProblem(b);
           if (problem) return say(problem, true);
           const to = Math.min(i, rows.length);
           if (edit((x) => void x.people.splice(to, 0, gone), 'people')) return;
-          rows.splice(to, 0, row);
-          peopleList.insertBefore(row.el, peopleList.children[to] ?? null);
+          rows.splice(to, 0, made);
+          peopleList.insertBefore(made.el, peopleList.children[to] ?? null);
           refresh();
           name.input.focus();
         });
         say(`${personName(gone, i)} saiu do bolão.`, false, undo);
         undo.focus({ preventScroll: true });
       });
-      const row: Row = {
+      const made: Row = {
         el: h('li', {}, name.el, quotas.el, h('label', { class: 'paid' }, paid, 'Pagou'), due, remove),
         name,
         due,
@@ -422,7 +471,8 @@ function createOrganizer(draws: Draw[] | null): Organizer {
           remove.setAttribute('aria-label', `Tirar ${personName(b.people[i], i)}`);
         },
       };
-      return row;
+      row = made;
+      return made;
     };
     const addRow = (person: Person): Row => {
       const row = makeRow(person);
@@ -516,50 +566,48 @@ function createOrganizer(draws: Draw[] | null): Organizer {
         b.people.length ? '' : 'O bolão não tem participantes.',
         b.games.length ? '' : 'O bolão não tem jogos.',
       ].filter(Boolean);
-      const out = h('div', { role: 'status' });
-      const make = button(warnings.length ? 'Gerar link mesmo assim' : 'Gerar link', 'action', () => {
-        if (view.querySelector('.editor [aria-invalid]')) {
-          return say('Há um campo com erro, que não ficou salvo. Corrija antes de gerar o link.', true);
-        }
-        const now = loadAll(storage()).find((x) => x.id === b.id);
-        if (JSON.stringify(now) !== JSON.stringify(b)) {
-          return reload('Este bolão mudou em outra aba. Confira a versão mais nova e gere o link de novo.');
-        }
-        const link = `${location.origin}${location.pathname}#b=${encodeShare(b)}`;
-        const box = h('input', { type: 'text', readonly: '', 'aria-label': 'Link de leitura' });
-        box.value = link;
-        const told = h('p', {});
-        const copy = button('Copiar link', 'action', async () => {
-          try {
-            await navigator.clipboard.writeText(link);
-            told.textContent = 'Link copiado.';
-          } catch {
-            box.focus();
-            box.select();
-            told.textContent = 'O navegador não deixou copiar. O link está selecionado: copie por aí.';
-          }
-        });
-        out.replaceChildren(
-          box,
-          h('div', { class: 'actions' }, copy, h('a', { href: link, target: '_blank', rel: 'noopener', class: 'switch' }, 'Ver como o grupo vê')),
-          told,
-          ...(link.length > LONG_LINK
-            ? [h('p', { class: 'warning' }, `O link tem ${fmt(link.length)} caracteres e alguns aplicativos cortam links assim. Mande e abra você mesmo para conferir.`)]
-            : []),
-        );
-        copy.focus({ preventScroll: true });
-      });
-      share.replaceChildren(
-        h(
-          'p',
-          { class: 'warning' },
-          'Quem tiver o link vê os nomes, as cotas, quem pagou, os jogos e o comprovante. Não dá para cancelar um link já enviado.',
-        ),
+      cautions.replaceChildren(
         ...(warnings.length ? [h('ul', { class: 'cautions' }, ...warnings.map((w) => h('li', {}, w)))] : []),
-        make,
-        out,
       );
+      makeLink.textContent = warnings.length ? 'Gerar link mesmo assim' : 'Gerar link';
+      // o link antigo não vale para o bolão alterado
+      linkBox.replaceChildren();
     };
+
+    function showLink(): void {
+      // garante que um número ainda em edição seja gravado antes
+      if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+      if (view.querySelector('.editor [aria-invalid]')) {
+        return say('Há um campo com erro, que não ficou salvo. Corrija antes de gerar o link.', true);
+      }
+      const now = loadAll(storage()).find((x) => x.id === b.id);
+      if (JSON.stringify(now) !== JSON.stringify(b)) {
+        return reload('Este bolão mudou em outra aba. Confira a versão mais nova e gere o link de novo.');
+      }
+      const link = `${location.origin}${location.pathname}#b=${encodeShare(b)}`;
+      const box = h('input', { type: 'text', readonly: '', 'aria-label': 'Link de leitura' });
+      box.value = link;
+      const told = h('p', {});
+      const copy = button('Copiar link', 'action', async () => {
+        try {
+          await navigator.clipboard.writeText(link);
+          told.textContent = 'Link copiado.';
+        } catch {
+          box.focus();
+          box.select();
+          told.textContent = 'O navegador não deixou copiar. O link está selecionado: copie por aí.';
+        }
+      });
+      linkBox.replaceChildren(
+        box,
+        h('div', { class: 'actions' }, copy, h('a', { href: link, target: '_blank', rel: 'noopener', class: 'switch' }, 'Ver como o grupo vê')),
+        told,
+        ...(link.length > LONG_LINK
+          ? [h('p', { class: 'warning' }, `O link tem ${fmt(link.length)} caracteres e alguns aplicativos cortam links assim. Mande e abra você mesmo para conferir.`)]
+          : []),
+      );
+      copy.focus({ preventScroll: true });
+    }
 
     /** Atualiza o que é calculado, sem tocar nos campos em edição. */
     function refresh(): void {
@@ -597,10 +645,14 @@ function createOrganizer(draws: Draw[] | null): Organizer {
     };
 
     const name = field('Nome do bolão', b.name, { maxlength: String(MAX_NAME) }, (text) => edit((x) => void (x.name = text)));
-    const contest = field('Número do concurso', String(b.contest), { inputmode: 'numeric', maxlength: '5' }, (text) => {
-      const n = parseCount(text, MAX_CONTEST);
-      return n ? edit((x) => void (x.contest = n)) : `${contestError} Continua valendo o ${b.contest}.`;
-    });
+    const contest = numberField(
+      'Número do concurso',
+      { maxlength: '5' },
+      MAX_CONTEST,
+      () => b.contest,
+      () => `${contestError} Continua valendo o ${b.contest}.`,
+      (n) => edit((x) => void (x.contest = n)),
+    );
     const receipt = field('Número do comprovante', b.receipt, { maxlength: String(MAX_RECEIPT) }, (text) =>
       edit((x) => void (x.receipt = text)),
     );

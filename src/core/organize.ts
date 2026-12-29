@@ -128,7 +128,15 @@ export function sums(b: Bolao): Sums {
 export type Restored = { added: number; same: number; copies: number };
 
 const COPY = ' (cópia)';
-const copyName = (name: string): string => name.slice(0, MAX_NAME - COPY.length) + COPY;
+/** Corta por caractere inteiro, para não partir um emoji ao meio. */
+function copyName(name: string): string {
+  let kept = '';
+  for (const char of name) {
+    if (kept.length + char.length > MAX_NAME - COPY.length) break;
+    kept += char;
+  }
+  return kept + COPY;
+}
 const content = (b: Bolao, name = b.name): string =>
   JSON.stringify([name, b.contest, b.people, b.games, b.receipt]);
 

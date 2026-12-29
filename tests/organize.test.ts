@@ -150,6 +150,16 @@ describe('restoreCopy', () => {
     expect(loadAll(s)).toEqual(all);
   });
 
+  it('encurta o nome da cópia sem partir um emoji', () => {
+    const s = stored(bolao());
+    const kept = 'x'.repeat(71);
+    expect(restoreCopy(s, exportJson([bolao({ name: `${kept}🍀🍀` })]))).toMatchObject({ copies: 1 });
+    expect(loadAll(s)[1].name).toBe(`${kept} (cópia)`);
+    restoreCopy(s, exportJson([bolao({ name: `${kept.slice(1)}🍀🍀` })]));
+    expect(loadAll(s)[2].name).toBe(`${kept.slice(1)}🍀 (cópia)`);
+    expect(loadAll(s)[2].name).toHaveLength(80);
+  });
+
   it('não altera nada com arquivo inválido ou navegador cheio', () => {
     const s = stored(bolao());
     expect(restoreCopy(s, '{"x":')).toBeTypeOf('string');
