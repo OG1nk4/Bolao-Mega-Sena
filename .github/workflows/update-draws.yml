@@ -1,0 +1,35 @@
+name: Atualizar sorteios
+
+on:
+  schedule:
+    # todo dia às 04:17 UTC (01:17 em Brasília), depois do sorteio da noite
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-draws
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Buscar sorteios
+        run: node scripts/update-draws.ts
+      - name: Commit se o arquivo mudou
+        run: |
+          if git diff --quiet -- public/data/draws.json; then
+            echo "Sem mudança."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data/draws.json
+          git commit -m "chore: atualiza o histórico de sorteios"
+          git push
