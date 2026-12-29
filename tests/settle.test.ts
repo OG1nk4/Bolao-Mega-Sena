@@ -118,4 +118,11 @@ describe('quotaValue', () => {
   it('não divide sem cotas', () => {
     expect(quotaValue(4200, 0)).toBeNull();
   });
+
+  it.each([-1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])(
+    'não divide com total de cotas %s',
+    (totalQuotas) => {
+      expect(quotaValue(4200, totalQuotas)).toBeNull();
+    },
+  );
 });

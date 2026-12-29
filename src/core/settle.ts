@@ -26,7 +26,7 @@ export function quotaValue(
   costCents: number,
   totalQuotas: number,
 ): { each: number; surplus: number } | null {
-  if (totalQuotas <= 0) return null;
+  if (!Number.isSafeInteger(totalQuotas) || totalQuotas <= 0) return null;
   const each = Math.ceil(costCents / totalQuotas);
   return { each, surplus: each * totalQuotas - costCents };
 }
