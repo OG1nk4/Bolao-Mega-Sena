@@ -100,7 +100,7 @@ function slip(draws: Draw[], freq: number[], since: number[], expected: number):
   const max = Math.max(...counts);
   const density = freq.map((f) => (max > min ? (f - min) / (max - min) : 0.5));
 
-  const grid = h('div', { class: 'grid', 'aria-label': 'Dezenas de 01 a 60' });
+  const grid = h('div', { class: 'grid', role: 'group', 'aria-label': 'Dezenas de 01 a 60' });
   const readout = h('dl', { class: 'readout' });
   let picked = counts.indexOf(max) + 1;
 
@@ -174,8 +174,9 @@ function delayChart(since: number[]): HTMLElement {
     ...NUMBERS.map((n) => {
       const li = h(
         'li',
-        { 'data-n': String(n), 'aria-label': `${twoDigits(n)}: ${lastSeen(since[n])}` },
-        late.includes(n) ? h('span', { class: 'tip' }, twoDigits(n)) : null,
+        { 'data-n': String(n) },
+        h('span', { class: 'sr' }, `${twoDigits(n)}: ${lastSeen(since[n])}`),
+        late.includes(n) ? h('span', { class: 'tip', 'aria-hidden': 'true' }, twoDigits(n)) : null,
         ink('strokes', 10, 40, `M${4 + (n % 3)} 40L${4 + ((n * 7) % 4)} 0`),
       );
       li.style.setProperty('--h', String(since[n] / top));
@@ -187,7 +188,10 @@ function delayChart(since: number[]): HTMLElement {
     const n = Number((e.target as HTMLElement).closest<HTMLElement>('[data-n]')?.dataset.n);
     if (n) readout.textContent = `${twoDigits(n)}: ${lastSeen(since[n])}`;
   });
-  bars.addEventListener('pointerleave', () => (readout.textContent = rest));
+  // no toque, pointerleave vem logo depois do dedo sair: a leitura precisa ficar
+  bars.addEventListener('pointerleave', (e) => {
+    if (e.pointerType === 'mouse') readout.textContent = rest;
+  });
 
   return h(
     'div',
@@ -324,6 +328,7 @@ function lowHigh(freq: number[]): HTMLElement {
     [
       `As dezenas de 01 a 31 são ${percent(low, total)} de tudo o que saiu. Como são 31 das 60, o acaso daria ${percent(31, 60)}.`,
       'A faixa de baixo tem duas dezenas a mais, por isso o esperado é que saia na frente.',
+      'O passado não muda a chance do próximo sorteio.',
     ],
     switchable(
       tally(

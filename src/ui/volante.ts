@@ -83,13 +83,14 @@ function nextNumber(key: string, n: number, columns: number): number | null {
   return target >= 1 && target <= 60 ? target : n;
 }
 
-/** Pode ser chamada de novo no mesmo elemento: o foco do teclado continua na mesma dezena. */
+/** Com onToggle, quem chama dá a `el` role="group" e um aria-label.
+ * Pode ser chamada de novo no mesmo elemento: o foco do teclado continua na mesma dezena. */
 export function renderVolante(el: HTMLElement, o: VolanteOptions): void {
   const { density, selected = new Set<number>(), onToggle, label } = o;
   const hadFocus = el.contains(document.activeElement);
   const last = Number(el.querySelector<HTMLElement>('[data-n][tabindex="0"]')?.dataset.n);
   const entry = last || [...selected][0] || 1;
-  const grid = h('div', { class: 'volante', role: onToggle ? 'group' : 'list' });
+  const grid = h('div', onToggle ? { class: 'volante' } : { class: 'volante', role: 'list' });
   const cells: HTMLElement[] = [];
 
   for (let n = 1; n <= 60; n++) {
@@ -101,11 +102,11 @@ export function renderVolante(el: HTMLElement, o: VolanteOptions): void {
           'aria-label': label(n),
           tabindex: n === entry ? '0' : '-1',
         })
-      : h('div', { role: 'listitem', 'aria-label': label(n) });
+      : h('div', { role: 'listitem' }, h('span', { class: 'sr' }, label(n)));
     cell.classList.add('cell');
     cell.classList.toggle('on', on);
     cell.dataset.n = String(n);
-    cell.append(h('span', { class: 'num' }, twoDigits(n)));
+    cell.append(h('span', { class: 'num', 'aria-hidden': 'true' }, twoDigits(n)));
     const field = h('span', { class: 'field' });
     if (density) field.append(ink('pen', 100, 60, strokePath(n, density[n])));
     else if (on) field.append(ink('pen', 100, 60, strokePath(n, 0.6)));
