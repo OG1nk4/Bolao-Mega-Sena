@@ -4,6 +4,7 @@ import { renderBolao, renderReceipt } from './bolao.ts';
 import { renderData } from './data.ts';
 import { h, ink } from './dom.ts';
 import { renderGame } from './game.ts';
+import { canMove, finish, path, slide } from './slide.ts';
 import { strokePath } from './volante.ts';
 
 /** `draws` é null quando o histórico não carregou: a tela decide o que ainda dá para fazer sem ele. */
@@ -86,29 +87,53 @@ export async function startApp(): Promise<void> {
   const draws = await loadDraws();
   const panels = new Map<string, HTMLElement>();
 
+  // a ordem das telas decide o lado para onde a página desliza
+  const order = [...TABS.map((t) => t.id), 'b'];
+  let current: string | undefined;
+
+  const draw = (id: string, view: View, incoming?: number[]): HTMLElement => {
+    panels.get(id)?.remove();
+    const panel = h('div', { class: `panel panel-${id}` });
+    panels.set(id, panel);
+    main.append(panel);
+    view(panel, draws, incoming);
+    return panel;
+  };
+
   const go = (): void => {
+    finish(main);
     const shared = location.hash.startsWith('#b=');
     const tab = TABS.find((t) => `#${t.id}` === location.hash) ?? TABS[0];
     const id = shared ? 'b' : tab.id;
+    const scrolled = scrollY;
 
-    let panel = panels.get(id);
     // um jogo novo redesenha o Bolão, que o recebe em `pending`
     const incoming = id === 'bolao' ? pending : undefined;
-    if (!panel || shared || incoming) {
-      panel?.remove();
-      panel = h('div', { class: `panel panel-${id}` });
-      panels.set(id, panel);
-      main.append(panel);
-      (shared ? sharedView : tab.view)(panel, draws, incoming);
+    if (!panels.has(id) || shared || incoming) {
+      draw(id, shared ? sharedView : tab.view, incoming);
       if (incoming) pending = undefined;
     }
-    for (const [key, el] of panels) el.hidden = key !== id;
+
+    // uma aba pulada aparece de passagem; o canhoto compartilhado não tem vizinhas
+    const from = current === undefined || current === id ? undefined : order.indexOf(current);
+    const to = order.indexOf(id);
+    const steps = from === undefined ? [to] : shared || current === 'b' ? [from, to] : path(from, to);
+    const strip = steps.map((i) => panels.get(order[i]) ?? draw(order[i], TABS[i].view));
+    const arrived = strip[strip.length - 1];
+    const showArrived = (): void => {
+      for (const el of panels.values()) el.hidden = el !== arrived;
+    };
+    for (const el of panels.values()) el.hidden = !strip.includes(el);
+    current = id;
+    scrollTo(0, 0);
+    if (from !== undefined && canMove(main)) slide(main, strip, to > from ? 1 : -1, scrolled, showArrived);
+    else showArrived();
+
     TABS.forEach((t, i) => {
       if (!shared && t === tab) links[i].setAttribute('aria-current', 'page');
       else links[i].removeAttribute('aria-current');
     });
     document.title = `${shared ? 'Bolão compartilhado' : tab.label} | Bolão Mega Sena`;
-    scrollTo(0, 0);
   };
 
   main.replaceChildren();

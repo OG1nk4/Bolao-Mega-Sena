@@ -17,6 +17,7 @@ import { KEY, MAX_NAME, MAX_RECEIPT, encodeShare, exportJson, loadAll } from '..
 import type { Bolao, Draw, Person } from '../core/types.ts';
 import { fmt, fmtDate, h, twoDigits } from './dom.ts';
 import { facts, money } from './game.ts';
+import { swap } from './slide.ts';
 import { renderVolante } from './volante.ts';
 
 /** Acima disso, alguns aplicativos de mensagem podem cortar o link. */
@@ -374,7 +375,7 @@ function createOrganizer(draws: Draw[] | null): Organizer {
     open = null;
     say('');
     drawList();
-    view.replaceChildren(listView);
+    swap(view, listView, -1);
     drawTray();
   }
 
@@ -673,7 +674,8 @@ function createOrganizer(draws: Draw[] | null): Organizer {
       h('section', { class: 'strip' }, h('div', { class: 'words' }, h('h2', {}, text), note ? h('p', {}, note) : null), h('div', {}, ...body));
 
     open = { id: b.id, seen: () => b, addGame: (nums) => addGame(nums) };
-    view.replaceChildren(
+    swap(
+      view,
       h(
         'div',
         { class: 'editor' },
@@ -706,6 +708,7 @@ function createOrganizer(draws: Draw[] | null): Organizer {
         section('Mandar para o grupo', 'O link mostra o bolão como está agora. Se algo mudar depois, gere outro.', share),
         section('Excluir', null, removal),
       ),
+      1,
     );
     drawTray();
     if (!reloading) goTop();
